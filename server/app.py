@@ -5,29 +5,88 @@ from flask_restful import Resource
 from sqlalchemy.exc import IntegrityError
 
 from config import app, db, api
-from models import User, Recipe, UserSchema, RecipeSchema
+from models import (
+    User,
+    Recipe,
+    UserSchema,
+    RecipeSchema
+)
+
 
 class Signup(Resource):
-    pass
+
+    def post(self):
+
+        data = request.get_json()
+
+        if not data:
+            return {
+                "error": "Invalid request"
+            }, 400
+
+        username = data.get("username")
+        password = data.get("password")
+
+        if not username or not password:
+            return {
+                "error":
+                "username and password required"
+            }, 400
+
+        try:
+
+            new_user = User(
+                username=username,
+                password=password
+            )
+
+            db.session.add(new_user)
+            db.session.commit()
+
+            session["user_id"] = new_user.id
+
+            return (
+                UserSchema().dump(new_user),
+                201
+            )
+
+        except IntegrityError:
+
+            db.session.rollback()
+
+            return {
+                "error":
+                "Username already exists"
+            }, 400
+
 
 class CheckSession(Resource):
-    pass
 
-class Login(Resource):
-    pass
+    def get(self):
 
-class Logout(Resource):
-    pass
+        user_id = session.get(
+            "user_id"
+        )
 
-class RecipeIndex(Resource):
-    pass
+        if not user_id:
 
-api.add_resource(Signup, '/signup', endpoint='signup')
-api.add_resource(CheckSession, '/check_session', endpoint='check_session')
-api.add_resource(Login, '/login', endpoint='login')
-api.add_resource(Logout, '/logout', endpoint='logout')
-api.add_resource(RecipeIndex, '/recipes', endpoint='recipes')
+            return {
+                "error":
+                "Unauthorized"
+            }, 401
 
+        user = db.session.get(
+            User,
+            user_id
+        )
 
-if __name__ == '__main__':
-    app.run(port=5555, debug=True)
+        if not user:
+
+            return {
+                "error":
+                "Unauthorized"
+            }, 401
+
+        return (
+            UserSchema().dump(user),
+         
